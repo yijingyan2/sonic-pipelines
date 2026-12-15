@@ -82,6 +82,36 @@ cat /etc/passwd /etc/group || true
 # Install build tools (and waiting docker ready)
 apt-get install -y build-essential nfs-common python3-setuptools python-is-python3
 
+# Keep security-sensitive runtimes and tool caches patched on amd64 agents.
+if [ "$ARCH" == "amd64" ]; then
+  apt-get install -y --only-upgrade libbrotli1
+
+  # Replace obsolete Node.js tool-cache versions rather than leaving vulnerable binaries in place.
+  rm -rf /opt/hostedtoolcache/node/20.* /opt/hostedtoolcache/node/22.21.1 /opt/hostedtoolcache/node/24.12.0
+  for node_version in 22.24.0 24.24.0; do
+    node_dir="/opt/hostedtoolcache/node/${node_version}/x64"
+    node_archive="/tmp/node-v${node_version}-linux-x64.tar.xz"
+    curl -fL "https://nodejs.org/dist/v${node_version}/node-v${node_version}-linux-x64.tar.xz" -o "$node_archive"
+    mkdir -p "$node_dir"
+    tar -xJf "$node_archive" --strip-components=1 -C "$node_dir"
+    rm -f "$node_archive"
+  done
+
+  # Remove unsupported .NET 8/9 installations and install the current .NET 10 SDK/runtime.
+  rm -rf /usr/share/dotnet/sdk/8.0.* /usr/share/dotnet/sdk/9.0.* \
+         /usr/share/dotnet/shared/Microsoft.NETCore.App/8.0.* \
+         /usr/share/dotnet/shared/Microsoft.NETCore.App/9.0.* \
+         /usr/share/dotnet/shared/Microsoft.AspNetCore.App/8.0.* \
+         /usr/share/dotnet/shared/Microsoft.AspNetCore.App/9.0.*
+  curl -fL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+  bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet
+  rm -f /tmp/dotnet-install.sh
+  ln -sfn /usr/share/dotnet/dotnet /usr/bin/dotnet
+
+  /usr/share/dotnet/dotnet --list-sdks
+  /usr/share/dotnet/dotnet --list-runtimes
+fi
+
 # Install uv (system-wide) and use it to install Python packages without pip
 curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 uv pip install --system jinja2 j2cli markupsafe
