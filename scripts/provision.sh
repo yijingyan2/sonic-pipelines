@@ -86,6 +86,18 @@ apt-get install -y build-essential nfs-common python3-setuptools python-is-pytho
 if [ "$ARCH" == "amd64" ]; then
   apt-get install -y --only-upgrade libbrotli1
 
+  # Configure Microsoft's package repository and upgrade the installed PowerShell package.
+  if ! dpkg-query -W -f='${Status}' packages-microsoft-prod 2>/dev/null | grep -q 'install ok installed'; then
+    curl -fL "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb" \
+      -o /tmp/packages-microsoft-prod.deb
+    dpkg -i /tmp/packages-microsoft-prod.deb
+    rm -f /tmp/packages-microsoft-prod.deb
+  fi
+  apt-get update
+  apt-mark unhold powershell >/dev/null 2>&1 || true
+  apt-get install -y --only-upgrade powershell
+  pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+
   # Replace obsolete Node.js tool-cache versions rather than leaving vulnerable binaries in place.
   rm -rf /opt/hostedtoolcache/node/20.* /opt/hostedtoolcache/node/22.21.1 /opt/hostedtoolcache/node/24.12.0
   for node_version in 22.24.0 24.24.0; do
