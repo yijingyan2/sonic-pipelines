@@ -120,6 +120,11 @@ if [ "$ARCH" == "amd64" ]; then
   rm -f /tmp/dotnet-install.sh
   ln -sfn /usr/share/dotnet/dotnet /usr/bin/dotnet
 
+  # dotnet-install.sh installs beside older runtimes, so keep only the newest .NET 10 runtime.
+  for framework_dir in /usr/share/dotnet/shared/Microsoft.NETCore.App /usr/share/dotnet/shared/Microsoft.AspNetCore.App; do
+    find "$framework_dir" -mindepth 1 -maxdepth 1 -name '10.0.*' | sort -V | head -n -1 | xargs -r rm -rf --
+  done
+
   /usr/share/dotnet/dotnet --list-sdks
   /usr/share/dotnet/dotnet --list-runtimes
 fi
