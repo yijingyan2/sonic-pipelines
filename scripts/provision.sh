@@ -120,6 +120,33 @@ if [ "$ARCH" == "amd64" ]; then
   rm -f /tmp/dotnet-install.sh
   ln -sfn /usr/share/dotnet/dotnet /usr/bin/dotnet
 
+  # dotnet-install.sh installs beside older runtimes, so remove stale .NET 10 runtimes left by the base image.
+  min_dotnet_runtime=10.0.16
+  dotnet_runtime=$(/usr/share/dotnet/dotnet --list-runtimes \
+    | awk '$1 == "Microsoft.NETCore.App" && $2 ~ /^10\.0\.[0-9]+$/ { print $2 }' | sort -V | tail -n 1)
+  if [ -z "$dotnet_runtime" ] || \
+     [ "$(printf '%s\n' "$min_dotnet_runtime" "$dotnet_runtime" | sort -V | head -n 1)" != "$min_dotnet_runtime" ]; then
+    echo "ERROR: .NET runtime ${dotnet_runtime:-none} is older than $min_dotnet_runtime" >&2
+    exit 1
+  fi
+  for framework in Microsoft.NETCore.App Microsoft.AspNetCore.App; do
+    framework_dir="/usr/share/dotnet/shared/$framework"
+    if [ ! -d "$framework_dir/$dotnet_runtime" ]; then
+      echo "ERROR: $framework $dotnet_runtime is not installed" >&2
+      exit 1
+    fi
+    for runtime_dir in "$framework_dir"/10.0.*; do
+      if [ "$runtime_dir" = "$framework_dir/$dotnet_runtime" ]; then
+        continue
+      fi
+      if dpkg-query -S "$runtime_dir" >/dev/null 2>&1; then
+        echo "ERROR: $runtime_dir is owned by a package; remove it with apt instead" >&2
+        exit 1
+      fi
+      rm -rf -- "$runtime_dir"
+    done
+  done
+
   /usr/share/dotnet/dotnet --list-sdks
   /usr/share/dotnet/dotnet --list-runtimes
 fi
